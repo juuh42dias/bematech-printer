@@ -1,0 +1,92 @@
+name: Release
+
+# Execução manual. Por padrão (publish=false) apenas valida e empacota a gem,
+# sem publicar nada. A publicação no RubyGems só acontece com publish=true,
+# versão confirmada, tag apontando para o commit e secret RUBYGEMS_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publicar no RubyGems? (false = apenas validar o pacote)"
+        type: boolean
+        default: false
+      confirm_version:
+        description: "Versão exata para publicar (obrigatório quando publish=true; ex.: 0.1.0)"
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Validar pacote
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      - name: Verificar consistência da versão (gemspec, changelog, git)
+        run: bundle exec rake release:check
+      - name: Rodar specs, construir a gem e validar instalação isolada
+        run: bundle exec rake verify
+      - name: Guardar pacote validado
+        uses: actions/upload-artifact@v7
+        with:
+          name: gem-package
+          path: pkg/*.gem
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publicar no RubyGems
+    needs: verify
+    if: ${{ inputs.publish }}
+    runs-on: ubuntu-latest
+    environment: rubygems
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+      - name: Baixar pacote validado
+        uses: actions/download-artifact@v8
+        with:
+          name: gem-package
+          path: pkg
+      - name: Conferir versão confirmada e tag
+        env:
+          CONFIRM_VERSION: ${{ inputs.confirm_version }}
+        run: |
+          set -euo pipefail
+          VERSION="$(ruby -r ./lib/bematech/printer/version -e 'print Bematech::Printer::VERSION')"
+          if [ "$CONFIRM_VERSION" != "$VERSION" ]; then
+            echo "::error::confirm_version='$CONFIRM_VERSION' difere da versão da gem '$VERSION'"
+            exit 1
+          fi
+          TAG_COMMIT="$(git rev-list -n 1 "v$VERSION" 2>/dev/null || true)"
+          HEAD_COMMIT="$(git rev-parse HEAD)"
+          if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then
+            echo "::error::A tag v$VERSION precisa apontar para o commit em execução ($HEAD_COMMIT). Dispare o workflow escolhendo a tag v$VERSION como ref."
+            exit 1
+          fi
+          echo "Versão $VERSION confirmada e tag v$VERSION confere com HEAD."
+      - name: Publicar com gem push
+        env:
+          GEM_HOST_API_KEY: ${{ secrets.RUBYGEMS_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GEM_HOST_API_KEY:-}" ]; then
+            echo "::error::Configure o secret RUBYGEMS_API_KEY (environment rubygems ou repositório) ou migre para trusted publishing (veja RELEASING.md)."
+            exit 1
+          fi
+          gem push pkg/bematech-printer-*.gem

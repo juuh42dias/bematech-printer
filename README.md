@@ -29,6 +29,7 @@ Gem Ruby **sem dependências externas de runtime** para integrar sistemas web de
 - [Integração web (Rails, PDV e ERP)](#integração-web-rails-pdv-e-erp)
 - [Agente local de impressão](#agente-local-de-impressão)
 - [CLI](#cli)
+- [Validação e publicação no RubyGems](#validação-e-publicação-no-rubygems)
 - [Referências](#referências)
 - [Desenvolvimento](#desenvolvimento)
 - [Licença](#licença)
@@ -39,14 +40,22 @@ Gem Ruby **sem dependências externas de runtime** para integrar sistemas web de
 
 Requisitos: **Ruby >= 3.1**. Nenhuma gem de runtime é necessária (apenas a biblioteca padrão).
 
-Enquanto a gem não está publicada no RubyGems, instale direto do GitHub:
+> **Status:** a gem **ainda não foi publicada no RubyGems** — por enquanto está disponível apenas pelo GitHub. O caminho para publicação já está preparado e é manual por design; veja [Validação e publicação no RubyGems](#validação-e-publicação-no-rubygems) e [RELEASING.md](RELEASING.md).
+
+Baixe o `.gem` na página de [Releases](https://github.com/juuh42dias/bematech-printer/releases) e instale localmente:
+
+```bash
+gem install bematech-printer-0.1.0.gem
+```
+
+Ou use direto do GitHub no `Gemfile`:
 
 ```ruby
 # Gemfile
 gem "bematech-printer", github: "juuh42dias/bematech-printer"
 ```
 
-Ou localmente:
+Ou, para desenvolvimento local:
 
 ```ruby
 gem "bematech-printer", path: "../bematech-printer"
@@ -665,6 +674,20 @@ Veja [Agente local de impressão](#agente-local-de-impressão). `--help` mostra 
 
 ---
 
+## Validação e publicação no RubyGems
+
+A gem **ainda não está publicada no RubyGems** — por enquanto é distribuída apenas pelo GitHub ([Releases](https://github.com/juuh42dias/bematech-printer/releases)). O caminho para publicação está pronto e é **manual por design**, para que você valide a gem antes de publicar:
+
+- `bundle exec rake verify` — roda os specs, constrói `pkg/bematech-printer-<versão>.gem`, instala em um `GEM_HOME` isolado e executa smoke tests dos executáveis (`bematech-printer`, `bematech-print-agent`) e da API pública.
+- `bundle exec rake release:check` — valida gemspec (metadados, `allowed_push_host`, `rubygems_mfa_required`), seção da versão no `CHANGELOG.md`, presença do `RELEASING.md` e árvore git limpa.
+- **CI** (`.github/workflows/ci.yml`) — além dos testes em Ruby 3.1–4.0, o job `package` roda `release:check` + `verify` e publica o `.gem` como artefato.
+- **Workflow Release** (`.github/workflows/release.yml`, execução manual) — com `publish=false` (padrão) apenas valida e empacota; com `publish=true`, `confirm_version` igual à versão, tag `vX.Y.Z` apontando para o commit e o secret `RUBYGEMS_API_KEY`, publica com `gem push`.
+- `bundle exec rake release:rubygems` — mesma publicação localmente, exigindo `CONFIRM_PUBLISH=yes` e tag no `HEAD`.
+
+O passo a passo completo (roteiro de validação em impressora real, preparação de versão/tag, configuração de API key/trusted publishing, pós-publicação e solução de problemas) está em **[RELEASING.md](RELEASING.md)**.
+
+---
+
 ## Referências
 
 - **ElginDeveloperCommunity** — organização oficial de desenvolvedores Elgin/Bematech: <https://github.com/ElginDeveloperCommunity>
@@ -687,8 +710,10 @@ Veja [Agente local de impressão](#agente-local-de-impressão). `--help` mostra 
 
 ```bash
 bundle install
-bundle exec rspec        # suíte completa (231 exemplos)
-bundle exec rake         # tarefa padrão = spec
+bundle exec rspec                # suíte completa (231 exemplos)
+bundle exec rake                 # tarefa padrão = spec
+bundle exec rake verify          # specs + build em pkg/ + instalação isolada + smoke tests
+bundle exec rake release:check   # verificações de prontidão para publicação (árvore limpa)
 gem build bematech-printer.gemspec
 ```
 
@@ -711,6 +736,9 @@ exe/bematech-printer                 # CLI
 exe/bematech-print-agent             # agente local
 spec/                                # RSpec (231 exemplos)
 examples/                            # scripts de exemplo
+Rakefile                             # build, verify, release:check, release:rubygems
+RELEASING.md                         # checklist de validação e publicação no RubyGems
+.github/workflows/                   # ci.yml (testes + pacote) e release.yml (manual)
 ```
 
 Contribuições são bem-vindas: abra uma issue descrevendo modelo/firmware e comportamento observado (de preferência com o log hexadecimal enviado) ou envie um pull request com testes.

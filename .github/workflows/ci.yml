@@ -5,8 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    name: Testes (Ruby ${{ matrix.ruby }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -18,5 +22,28 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: Run specs
+      - name: Rodar specs
         run: bundle exec rspec --format progress
+
+  package:
+    name: Empacotar e validar gem
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+          bundler-cache: true
+      - name: Verificar consistência da versão (gemspec, changelog, git)
+        run: bundle exec rake release:check
+      - name: Rodar specs, construir a gem e validar instalação isolada
+        run: bundle exec rake verify
+      - name: Disponibilizar pacote como artefato
+        uses: actions/upload-artifact@v7
+        with:
+          name: bematech-printer-gem
+          path: pkg/*.gem
+          if-no-files-found: error
+          retention-days: 7

@@ -42,3 +42,11 @@ e o versionamento segue [Semantic Versioning](https://semver.org/lang/pt-BR/).
 - Executáveis `bematech-printer` (models, demo, text, status, raw,
   fiscal-capture) e `bematech-print-agent`.
 - Suíte RSpec com 231 exemplos e workflow de CI no GitHub Actions.
+- Caminho de publicação no RubyGems preparado (ainda não publicado):
+  `rake build`, `rake verify`, `rake release:check`, `rake release:tag_check`,
+  `rake release:rubygems` (com `CONFIRM_PUBLISH=yes`), job `package` na CI,
+  workflow **Release** manual (`publish=false` por padrão com validação por
+  tag/versão/secret) e guia [RELEASING.md](RELEASING.md).
+- Metadados RubyGems no gemspec: `allowed_push_host` fixado em
+  `https://rubygems.org`, `documentation_uri`, `rubygems_mfa_required` e
+  arquivos do pacote ordenados.
